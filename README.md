@@ -1,4 +1,3 @@
-
 # Sistema de Gestión de Inventario y Bodega para la Comercialización de Equipos de Telecomunicaciones a Proveedores
 
 ## Información general
@@ -7,43 +6,53 @@
 - Carrera: Ingeniería en Ciberseguridad.
 - Asignatura: Programación Orientada a Objetos.
 - Estudiante: Cristina Anabel Churuchumbi Campues.
-- Actividad: Aprendizaje Autónomo 2.
+- Actividad: Proyecto Integrador Final.
 - Lenguaje de programación: Go.
 
 ## Descripción
 
-Proyecto académico desarrollado en Go para gestionar equipos
-de telecomunicaciones destinados a su comercialización
+Proyecto académico desarrollado en Go para gestionar equipos de telecomunicaciones destinados a su comercialización
 a proveedores.
 
-En esta segunda etapa se continúa con el desarrollo del
-Aprendizaje Autónomo 1, incorporando estructuras de datos,
-programación orientada a objetos, encapsulación, manejo de
-errores, interfaces y polimorfismo.
+El proyecto integra los aprendizajes autónomos 1 y 2 y amplía sus funcionalidades mediante una API REST, intercambio de datos JSON y mecanismos de concurrencia y sincronización.
 
 ## Objetivo
 
 Desarrollar un sistema modular que permita registrar equipos,
 controlar inventarios, gestionar proveedores, registrar ventas,
 administrar usuarios y generar reportes, aplicando los
-conocimientos adquiridos durante las unidades 1, 2 y 3.
+conocimientos adquiridos durante las unidades de la asignatura.
 
 ## Tecnologías
 
 - Lenguaje de programación: Go.
 - Entorno de desarrollo: Visual Studio Code.
 - Arquitectura: Modular.
-- Interfaz: Consola interactiva.
+- Interfaz: Consola interactiva y API REST local.
+- Bibliotecas estándar: net/http, encoding/json, sync y time.
+- Herramientas de pruebas: PowerShell y navegador web.
 - Control de versiones: Git y GitHub.
 - Almacenamiento: Memoria temporal.
 
 ## Estructura del proyecto
 
     SistemaInventarioTelecom/
+    ├── api/
+    │   ├── inventario.go
+    │   ├── proveedores.go
+    │   ├── reportes.go
+    │   ├── rutas.go
+    │   ├── servidor.go
+    │   ├── usuarios.go
+    │   └── ventas.go
+    ├── pruebas/
+    │   ├── concurrencia.go
+    │   └── inventario/
+    │       └── main.go
     ├── productos/
     │   └── productos.go
     ├── inventario/
-    │   └── inventario.go
+    │   └── invetario.go
     ├── proveedores/
     │   └── proveedores.go
     ├── ventas/
@@ -254,6 +263,71 @@ Se incorporaron comentarios en las funciones y métodos
 para facilitar la comprensión del código, especialmente
 en las validaciones y operaciones más complejas.
 
+## Arquitectura e integración REST
+
+La consola y la API reutilizan los paquetes de negocio. El servidor HTTP recibe solicitudes, selecciona la ruta correspondiente, ejecuta las validaciones del módulo y devuelve una respuesta JSON. Los datos permanecen en memoria durante la ejecución.
+
+```mermaid
+flowchart TD
+    A[Consola interactiva] --> D[Modulos de negocio]
+    B[Cliente HTTP] --> C[API REST y Mutex]
+    C --> D
+    D --> E[Datos en memoria]
+    C --> F[Respuesta JSON]
+```
+
+### Servicios web implementados
+
+Dirección local: `http://localhost:8081`. Se implementaron 24 operaciones funcionales y dos rutas adicionales de estado (`GET /estado` y `GET /salud`).
+
+| N.º | Módulo | Método | Ruta | Función |
+|---:|---|---|---|---|
+| 1 | Productos | GET | `/productos` | Listar productos |
+| 2 | Productos | POST | `/productos` | Registrar producto |
+| 3 | Productos | PUT | `/productos/{codigo}` | Actualizar precio |
+| 4 | Productos | DELETE | `/productos/{codigo}` | Eliminar producto |
+| 5 | Inventario | POST | `/inventario/entrada` | Registrar entrada |
+| 6 | Inventario | POST | `/inventario/salida` | Registrar salida |
+| 7 | Inventario | GET | `/inventario/stock/{codigo}` | Consultar stock |
+| 8 | Inventario | GET | `/inventario/movimientos` | Consultar movimientos |
+| 9 | Proveedores | POST | `/proveedores` | Registrar proveedor |
+| 10 | Proveedores | GET | `/proveedores` | Listar proveedores |
+| 11 | Proveedores | PUT | `/proveedores/{ruc}` | Actualizar teléfono |
+| 12 | Proveedores | DELETE | `/proveedores/{ruc}` | Eliminar proveedor |
+| 13 | Ventas | POST | `/ventas` | Registrar venta |
+| 14 | Ventas | GET | `/ventas` | Listar ventas |
+| 15 | Ventas | GET | `/ventas/{id}` | Consultar venta |
+| 16 | Ventas | GET | `/ventas/ingresos` | Consultar ingresos |
+| 17 | Reportes | GET | `/reportes/inventario` | Reporte de inventario |
+| 18 | Reportes | GET | `/reportes/ventas` | Reporte de ventas |
+| 19 | Reportes | GET | `/reportes/stock-bajo?minimo=10` | Reporte de stock bajo |
+| 20 | Reportes | GET | `/reportes/movimientos` | Reporte de movimientos |
+| 21 | Usuarios | POST | `/usuarios` | Registrar usuario |
+| 22 | Usuarios | GET | `/usuarios` | Listar usuarios |
+| 23 | Usuarios | GET | `/usuarios/roles` | Listar roles |
+| 24 | Usuarios | PUT | `/usuarios/{nombre}/rol` | Actualizar rol |
+
+Los métodos GET consultan información; POST registra datos; PUT actualiza información y DELETE elimina registros. Se emplean códigos HTTP como 200, 201, 400, 404 y 409 según el resultado de la operación.
+
+### Serialización y deserialización JSON
+
+Se utiliza `encoding/json` para convertir solicitudes en estructuras Go y generar respuestas. Las estructuras de intercambio, como `ProductoJSON`, permiten exponer los datos necesarios sin modificar los atributos privados de las entidades.
+
+### Concurrencia y sincronización
+
+El servidor HTTP atiende solicitudes concurrentes. Implementé `sync.Mutex` para serializar el acceso de las solicitudes HTTP a los datos compartidos. En los programas de prueba utilicé goroutines para enviar diez solicitudes, canales para recopilar resultados y `sync.WaitGroup` para esperar su finalización antes de cerrar el canal.
+
+```go
+var mutex sync.Mutex
+handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+    mutex.Lock()
+    defer mutex.Unlock()
+    mux.ServeHTTP(w, r)
+})
+```
+
+Esta decisión prioriza la consistencia de los datos sobre el paralelismo de las operaciones de negocio. El bloqueo protege las solicitudes que pasan por el servidor, no cualquier acceso externo a los paquetes. Se configuraron tiempos de espera HTTP y una escucha local mediante `net.Listen`, verificando el puerto antes de anunciar el inicio.
+
 ## Decisiones de diseño
 
 | Elemento | Justificación |
@@ -268,8 +342,15 @@ en las validaciones y operaciones más complejas.
 | Encapsulación | Controlar el acceso a los atributos. |
 | Manejo de errores | Evitar operaciones incorrectas. |
 | Interfaces | Unificar la generación de reportes. |
+| API REST | Reutilizar la lógica de negocio desde clientes HTTP. |
+| JSON | Intercambiar datos en un formato interoperable. |
+| Goroutines y canales | Ejecutar solicitudes concurrentes y recopilar resultados. |
+| WaitGroup | Esperar la finalización de las goroutines. |
+| Mutex | Serializar el acceso HTTP a datos compartidos. |
 
 ## Roles y permisos
+
+La siguiente matriz corresponde al diseño de permisos del sistema de consola. La API todavía no exige autenticación ni aplica esta matriz a las solicitudes HTTP.
 
 | Funcionalidad | Administrador | Operador | Consultor |
 |---|---|---|---|
@@ -294,13 +375,13 @@ en las validaciones y operaciones más complejas.
     4. Gestion de ventas
     5. Generacion de reportes
     6. Gestion de usuarios y roles
+    7. Iniciar servicios web API REST
     0. Salir del sistema
 
-## Pruebas funcionales
+## Pruebas funcionales del Aprendizaje Autónomo 2
 
 Para comprobar el funcionamiento del sistema se realizaron
-pruebas utilizando datos de ejemplo relacionados con equipos
-de telecomunicaciones.
+pruebas utilizando datos de ejemplo relacionados con equipos de telecomunicaciones.
 
 ### Resultados del inventario
 
@@ -341,6 +422,29 @@ de telecomunicaciones.
 | Registro de usuarios | Correcto |
 | Restricción de permisos | Acceso denegado |
 
+## Pruebas del Proyecto Integrador Final
+
+Los siguientes resultados corresponden a ejecuciones independientes de la API realizadas el 13 de diciembre de 2026; no se acumulan con los resultados históricos del Aprendizaje Autónomo 2.
+
+| Prueba | Resultado observado |
+|---|---|
+| Consulta de estado concurrente | 10 respuestas HTTP 200 de 10 solicitudes |
+| Tiempo total de esa prueba | 28,4437 ms |
+| Inventario concurrente TEST001 | Stock observado: 50 unidades, igual al esperado |
+| Reporte de inventario | 2 productos, 22 unidades |
+| Reporte de ventas | 1 venta, USD 136,50 |
+| Stock bajo | RTR001: 5 unidades, mínimo 10 |
+| Reporte de movimientos | 2 entradas y 1 salida |
+| Actualización de AP001 | Precio actualizado de USD 85 a USD 95 |
+| Eliminación de AP001 | Producto ausente del listado posterior |
+| Venta con stock insuficiente | Rechazada: 17 disponibles, 100 solicitadas |
+| Usuarios y roles | 4 usuarios listados; cambio de Operador a Consultor |
+| Rol Supervisor | Rechazado por no estar permitido |
+| go vet ./... | Sin diagnósticos visibles |
+| go test ./... | Paquetes procesados; sin archivos de pruebas unitarias |
+
+Se realizaron pruebas funcionales de los seis módulos. La captura de stock coincide con el resultado esperado de diez entradas de cinco unidades; queda pendiente conservar la salida específica de la segunda prueba concurrente. Estos resultados no constituyen una demostración exhaustiva de ausencia de condiciones de carrera.
+
 ## Ejecución
 
 Abrir una terminal en la carpeta del proyecto.
@@ -361,6 +465,49 @@ Ejecutar el sistema:
 
     go run .
 
+### Ejecución de la API REST
+
+Después de ejecutar `go run .`, seleccionar la opción `7`. Mantener el servidor abierto y utilizar otra terminal para las solicitudes.
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8081/estado"
+Invoke-RestMethod -Uri "http://localhost:8081/productos" -Method Post -ContentType "application/json" -Body '{"codigo":"ONT001","nombre":"ONT Huawei WiFi 6","precio":45.50}'
+Invoke-RestMethod -Uri "http://localhost:8081/inventario/entrada" -Method Post -ContentType "application/json" -Body '{"codigo":"ONT001","cantidad":20}'
+Invoke-RestMethod -Uri "http://localhost:8081/inventario/stock/ONT001"
+```
+
+Utilizar códigos nuevos si ya existen registros. Para consultar los reportes se puede abrir `http://localhost:8081/reportes/inventario` en el navegador.
+
+### Pruebas de concurrencia
+
+Con el servidor activo, ejecutar:
+
+```powershell
+go run ./pruebas
+```
+
+Para la segunda prueba, registrar primero el producto TEST001 con stock inicial cero:
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8081/productos" -Method Post -ContentType "application/json" -Body '{"codigo":"TEST001","nombre":"Equipo de prueba concurrencia","precio":25}'
+go run ./pruebas/inventario
+Invoke-RestMethod -Uri "http://localhost:8081/inventario/stock/TEST001"
+```
+
+Cada ejecución exitosa de la segunda prueba agrega 50 unidades. No repetirla si se desea conservar el resultado inicial.
+
+### Verificación técnica y control de versiones
+
+```powershell
+go build ./...
+go vet ./...
+go test ./...
+git branch
+git status
+```
+
+Rama de trabajo: `proyecto-integrador-final`. El mensaje `[no test files]` indica que no existen pruebas automatizadas `_test.go`.
+
 ## Alcance y limitaciones
 
 El sistema es un prototipo académico funcional que permite
@@ -371,8 +518,7 @@ Los registros se almacenan temporalmente en memoria y
 se eliminan al finalizar el programa.
 
 El control de usuarios y roles corresponde a una simulación
-de permisos y no incluye autenticación mediante contraseñas.
-
+de permisos y no incluye autenticación mediante contraseñas. La API HTTP tampoco aplica autorización por roles. Se limita a la dirección local 127.0.0.1 y no debe exponerse a producción. No existen pruebas unitarias automatizadas ni una verificación exhaustiva de concurrencia.
 Las ventas todavía no se vinculan directamente con el
 proveedor comprador.
 
@@ -380,7 +526,8 @@ proveedor comprador.
 
 - Implementación de una base de datos.
 - Desarrollo de una interfaz gráfica.
-- Autenticación mediante usuarios y contraseñas.
+- Autenticación mediante usuarios y contraseñas y autorización efectiva en la API.
+- Pruebas unitarias, de integración y detección de condiciones de carrera.
 - Vinculación de ventas con proveedores compradores.
 - Gestión de órdenes de compra.
 - Exportación de reportes en PDF y Excel.
@@ -401,6 +548,17 @@ proveedor comprador.
    un sistema funcional que servirá como base para futuras
    mejoras orientadas al sector de telecomunicaciones.
 
+4. La integración de los servicios REST me permitió ampliar el sistema y comprobar el intercambio de datos JSON desde diferentes clientes, reutilizando los módulos desarrollados anteriormente.
+
+5. Mediante las goroutines, canales y mecanismos de sincronización comprendí la importancia de controlar el acceso concurrente a los datos para mantener la consistencia del inventario.
+
+## Referencias técnicas
+
+- Go. Documentación de net/http: https://pkg.go.dev/net/http
+- Go. Documentación de encoding/json: https://pkg.go.dev/encoding/json
+- Go. Documentación de sync: https://pkg.go.dev/sync
+- Go. A Tour of Go: https://go.dev/tour/
+
 ## Autora
 
 Cristina Anabel Churuchumbi Campues
@@ -410,4 +568,3 @@ Ingeniería en Ciberseguridad
 Universidad Internacional del Ecuador - UIDE
 
 2026
-

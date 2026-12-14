@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"inventariotelecom/api"
 	"inventariotelecom/inventario"
 	"inventariotelecom/productos"
 	"inventariotelecom/proveedores"
@@ -578,6 +579,7 @@ func main() {
 		fmt.Println("4. Gestion de ventas")
 		fmt.Println("5. Generacion de reportes")
 		fmt.Println("6. Gestion de usuarios y roles")
+		fmt.Println("7. Iniciar servicios web API REST")
 		fmt.Println("0. Salir del sistema")
 
 		opcion := leerEntero("\nSeleccione una opcion: ")
@@ -602,6 +604,17 @@ func main() {
 
 		case 6:
 			menuUsuarios()
+
+		case 7:
+			if !verificarPermiso("administrar") {
+				continue
+			}
+
+			encabezado("SERVICIOS WEB API REST")
+
+			if err := api.IniciarServidor(); err != nil {
+				fmt.Println("ERROR DEL SERVIDOR:", err)
+			}
 
 		case 0:
 			encabezado("EJECUCION DEL SISTEMA FINALIZADA")
